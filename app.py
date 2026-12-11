@@ -8,14 +8,23 @@ let rows=[];try{rows=JSON.parse(localStorage.getItem('radar')||'[]')}catch(e){}
 function render(){ $('journal').replaceChildren();for(const r of rows){let a=document.createElement('article');a.textContent=r.name+' | '+r.route+' | прибыль $'+r.profit.toFixed(2)+' | маржа '+r.margin.toFixed(2)+'% | '+(r.ok?'★ соответствует фильтру':'не соответствует');$('journal').append(a)}}render();
 $('f').onsubmit=e=>{e.preventDefault();let cost=Number($('cost').value)+Number($('fees').value),price=Number($('price').value),profit=price-cost,margin=100*profit/price;if($('buy').value===$('sell').value){$('result').textContent='Выберите разные страны';return}let r={name:$('name').value,route:$('buy').value+' → '+$('sell').value,profit,margin,ok:cost<=5000&&margin>=10,source:$('source').value,target:$('target').value};rows.unshift(r);localStorage.setItem('radar',JSON.stringify(rows));$('result').textContent='Полная себестоимость $'+cost.toFixed(2)+'; прибыль $'+profit.toFixed(2)+'; маржа '+margin.toFixed(2)+'%. '+(r.ok?'★ Соответствует фильтру':'Не соответствует фильтру');render()};$('clear').onclick=()=>{if(confirm('Удалить журнал?')){rows=[];localStorage.removeItem('radar');render()}};
 </script></html>"""
+from urllib.parse import urlsplit
 class Handler(BaseHTTPRequestHandler):
+ def do_HEAD(self):
+  self.respond(False)
  def do_GET(self):
-  if self.path == '/health':
+  self.respond(True)
+ def respond(self, send_body):
+  path=urlsplit(self.path).path
+  if path == '/health':
    body=b'{"status":"ok"}'; mime='application/json'
-  elif self.path == '/':
+  elif path in ('/','/index.html'):
    body=HTML.encode(); mime='text/html; charset=utf-8'
+  elif path == '/favicon.ico':
+   self.send_response(204); self.end_headers(); return
   else:
    self.send_error(404); return
-  self.send_response(200); self.send_header('Content-Type',mime); self.send_header('Content-Length',str(len(body))); self.end_headers(); self.wfile.write(body)
+  self.send_response(200); self.send_header('Content-Type',mime); self.send_header('Content-Length',str(len(body))); self.send_header('Cache-Control','no-store'); self.end_headers()
+  if send_body: self.wfile.write(body)
 if __name__=='__main__':
  ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT','10000'))),Handler).serve_forever()
